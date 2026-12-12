@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><body style="margin:0;background:#111">
+<script src="../js/tracks.js"></script><script src="../js/track.js"></script>
+<script>
+for (const k of RACE.MAP_ORDER) {
+  const T = RACE.buildTrack(RACE.MAPS[k]), cv = RACE.drawTrack(T);
+  cv.style.width = '600px'; cv.style.imageRendering = 'pixelated'; cv.style.margin = '2px';
+  document.body.appendChild(cv);
+  console.log('[t]', k, 'lap', Math.round(T.L), 'routes', T.routes.length, 'boxes', T.boxes.length);
+}
+</script></body></html>

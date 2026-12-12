@@ -1,0 +1,32 @@
+// node tools/phonetest.mjs <outdir> — a landscape phone (touch): room screen, then the race with touch buttons
+import { createRequire } from 'module';
+import fs from 'fs'; import path from 'path';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core');
+const ROOT = 'C:/pixellab/forkrace';
+const out = process.argv[2];
+const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--use-gl=angle'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true, isLandscape: true, deviceScaleFactor: 2 });
+const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+await page.setRequestInterception(true);
+page.on('request', (req) => { const u = new URL(req.url()); if (u.hostname !== 'local.test') return req.continue();
+  const f = path.join(ROOT, decodeURIComponent(u.pathname)); if (!fs.existsSync(f)) return req.respond({ status: 404, body: '' });
+  req.respond({ status: 200, body: fs.readFileSync(f), contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp3': 'audio/mpeg' }[path.extname(f)] }); });
+await page.goto('http://local.test/index.html');
+const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+await sl(3500);
+await page.screenshot({ path: out + '/p_menu.png' });
+await page.tap('#solo'); await sl(600);
+await page.screenshot({ path: out + '/p_room.png' });
+await page.evaluate(() => { RACE.ui.settings.map = 'desert'; });
+await page.tap('#start'); await sl(6000);
+// hold the right-turn button with a touch for a moment
+const cv = await page.$('canvas'); const bb = await cv.boundingBox();
+const k = bb.width / 1280;
+await page.touchscreen.touchStart(bb.x + 270 * k, bb.y + 600 * k); await sl(700);
+await page.screenshot({ path: out + '/p_race.png' });
+await page.touchscreen.touchEnd();
+const st = await page.evaluate(() => { const sc = RACE.game.scene.getScene('Race'), m = sc.me(); return { touch: sc.touch, sp: Math.round(Math.hypot(m.vx, m.vy)), a: +m.a.toFixed(2) }; });
+console.log(JSON.stringify(st), errs);
+await browser.close();

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>岔路狂飆 · Fork Racers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap" rel="stylesheet">
+<link rel="icon" href="assets/img/car_rally.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game"></div>
+<a class="lobby" href="https://ywchen0711.github.io/">← Pixel Playground</a>
+<button id="fs" class="corner" hidden>全螢幕</button>
+<button id="quit" class="corner" hidden>離開</button>
+<div id="rotate">請把手機轉成橫向 ↻</div>
+
+<section id="menu" class="screen" hidden>
+  <h1>岔路狂飆<small>FORK RACERS</small></h1>
+  <p class="tag">每張地圖一堆岔路，路上隨時有怪事發生。最多 4 人連線，加電腦一共 12 台車同場！</p>
+  <label class="row">你的名字 <input id="name" maxlength="8" placeholder="車手"></label>
+  <div class="btns">
+    <button id="solo" class="big">單人比賽</button>
+    <button id="host" class="big">開房間</button>
+  </div>
+  <div class="row join"><input id="code" maxlength="4" placeholder="房號" autocapitalize="characters"><button id="join">加入房間</button></div>
+  <p id="err"></p>
+  <p class="help">電腦：方向鍵／WASD 開車，空白鍵用道具，R 回到路上　｜　手機：自動加速，左下轉向，右下道具與煞車</p>
+</section>
+
+<section id="room" class="screen" hidden>
+  <h2 id="roomTitle"></h2>
+  <p id="roomHint" class="tag"></p>
+  <div class="cols">
+    <div>
+      <h3>車手</h3>
+      <ul id="players"></ul>
+      <h3>你的車</h3>
+      <div id="cars"></div>
+      <div id="colors"></div>
+    </div>
+    <div>
+      <h3>地圖</h3>
+      <div id="maps"></div>
+      <h3>圈數</h3>
+      <div id="laps" class="seg"></div>
+      <h3>總車數（含電腦）</h3>
+      <div id="ncars" class="seg"></div>
+    </div>
+  </div>
+  <div class="btns">
+    <button id="leave">離開</button>
+    <button id="start" class="big">開始比賽！</button>
+  </div>
+</section>
+
+<section id="results" class="screen" hidden>
+  <h2 id="resTitle"></h2>
+  <ol id="rows"></ol>
+  <div class="btns">
+    <button id="resMenu">回首頁</button>
+    <button id="toRoom">回房間</button>
+    <button id="again" class="big">再來一場</button>
+  </div>
+  <p id="resWait" class="tag">等房主決定下一場…</p>
+</section>
+
+<script src="js/vendor/phaser.min.js"></script>
+<script src="js/vendor/peerjs.min.js"></script>
+<script src="js/tracks.js"></script>
+<script src="js/track.js"></script>
+<script src="js/net.js"></script>
+<script src="js/race.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
