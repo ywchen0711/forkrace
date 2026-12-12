@@ -13,10 +13,11 @@
 
   R.COLORS = [0xff4a4a, 0x3aa0ff, 0xffd23a, 0x4ad06a, 0xff8a2a, 0xb05aff, 0x2ae0d0, 0xff6ab4, 0xf4f4f4, 0x9a6a40, 0xa8ff3a, 0x6a6aff];
   R.CARS = ['rally', 'buggy', 'truck', 'formula'];
+  // nose: the art of some cars faces down, so turn them round
   R.CAR_INFO = {
-    rally: { name: '拉力車', desc: '平均，什麼路都能跑', maxv: 560, acc: 520, steer: 2.9, grip: 8, dirt: 0.93, off: 0.5, mass: 1 },
+    rally: { name: '拉力車', desc: '平均，什麼路都能跑', maxv: 560, acc: 520, steer: 2.9, grip: 8, dirt: 0.93, off: 0.5, mass: 1, nose: Math.PI },
     buggy: { name: '沙灘車', desc: '泥土路和草地不減速', maxv: 535, acc: 560, steer: 3.0, grip: 7, dirt: 1.0, off: 0.66, mass: 0.9 },
-    truck: { name: '小貨卡', desc: '重，撞人不怕被撞開', maxv: 545, acc: 470, steer: 2.6, grip: 8.5, dirt: 0.95, off: 0.55, mass: 1.6 },
+    truck: { name: '小貨卡', desc: '重，撞人不怕被撞開', maxv: 545, acc: 470, steer: 2.6, grip: 8.5, dirt: 0.95, off: 0.55, mass: 1.6, nose: Math.PI },
     formula: { name: '方程式', desc: '柏油路最快，怕泥土', maxv: 600, acc: 540, steer: 3.1, grip: 9, dirt: 0.82, off: 0.42, mass: 0.85 },
   };
   R.ITEMS = {
@@ -825,7 +826,7 @@
     render(dt) {
       for (const c of this.cars) {
         const air = c.air > 0 ? Math.sin(Math.min(1, c.air) * Math.PI) : 0;
-        c.spr.setPosition(c.x, c.y - air * 18).setRotation(c.a + Math.PI / 2).setScale(1.15 + air * 0.35);
+        c.spr.setPosition(c.x, c.y - air * 18).setRotation(c.a + Math.PI / 2 + (c.st.nose || 0)).setScale(1.15 + air * 0.35);
         c.shadow.setPosition(c.x + 3, c.y + 5 + air * 10).setRotation(c.a + Math.PI / 2).setScale(1 - air * 0.3);
         c.bubble.setPosition(c.x, c.y - air * 18).setAlpha(c.shield > 0 ? 0.45 + Math.sin(this.t * 10) * 0.1 : 0);
         if (c.tag) c.tag.setPosition(c.x, c.y - 36 - air * 18).setVisible(!(this.m7 && c.isMe));

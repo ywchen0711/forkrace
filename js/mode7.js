@@ -177,7 +177,7 @@ void main() {
           // a top-down sprite (cars, rockets) seen from behind and above: squash it along the view
           const rel = Phaser.Math.Angle.Wrap((car ? car.a : o.rotation - Math.PI / 2) - m7.ang);
           const s = car ? 1.15 + air * 0.25 : o.scaleX, sn = Math.sin(rel);
-          o.setOrigin(0.5, 0.5).setRotation(rel);
+          o.setOrigin(0.5, 0.5).setRotation(rel + (car && car.st.nose || 0));
           o.scaleX = s * k; o.scaleY = s * k * (0.62 + 0.38 * sn * sn);
           o.x = p.sx; o.y = p.sy - (lift + 9) * k;
         } else if (mode === 'tag') {
