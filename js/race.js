@@ -204,7 +204,9 @@
       // no key capture: the menus' text boxes (names, room codes) must still get every letter
       this.input.keyboard.disableGlobalCapture();
       this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,X,SHIFT,R,Z', false);
-      if (this.role === 'attract') { this.input.keyboard.enabled = false; }
+      // the scene (and its keyboard plugin) is reused between the menu demo and real races: set it every time
+      this.input.keyboard.enabled = this.role !== 'attract';
+      this.input.keyboard.resetKeys();
       this.input.keyboard.on('keydown-SPACE', () => this.useItem(this.me()));
       this.input.keyboard.on('keydown-X', () => this.useItem(this.me()));
       this.input.keyboard.on('keydown-SHIFT', () => this.useItem(this.me()));
