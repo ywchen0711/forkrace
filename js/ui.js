@@ -23,7 +23,7 @@
       $('#quit').onclick = () => this.leaveRace();
     },
     attract() {
-      const map = R.MAP_ORDER[Math.floor(Math.random() * 3)];
+      const loops = R.MAP_ORDER.filter((k) => !R.MAPS[k].open), map = loops[Math.floor(Math.random() * loops.length)];
       const roster = Array.from({ length: 12 }, (_, i) => ({ name: R.AI_NAMES[i], color: R.COLORS[i], car: R.CARS[i % 4], pid: null }));
       R.game.scene.stop('Race');
       R.game.scene.start('Race', { role: 'attract', mapKey: map, laps: 99, roster, myIdx: -1 });
@@ -92,9 +92,10 @@
       }
       // settings
       const s = this.settings;
-      $('#maps').innerHTML = R.MAP_ORDER.map((k) => `<button class="map ${s.map === k ? 'on' : ''}" data-k="${k}" ${isHost ? '' : 'disabled'}><b>${R.MAPS[k].name}</b><small>${R.MAPS[k].en}</small></button>`).join('');
+      $('#maps').innerHTML = R.MAP_ORDER.map((k) => `<button class="map ${s.map === k ? 'on' : ''}" data-k="${k}" ${isHost ? '' : 'disabled'}><b>${R.MAPS[k].name}</b><small>${R.MAPS[k].kindName}</small></button>`).join('');
       for (const b of document.querySelectorAll('#maps .map')) b.onclick = () => { s.map = b.dataset.k; this.pushRoom(); };
-      $('#laps').innerHTML = [2, 3, 4, 5].map((n) => `<button class="${s.laps === n ? 'on' : ''}" data-n="${n}" ${isHost ? '' : 'disabled'}>${n} 圈</button>`).join('');
+      $('#laps').innerHTML = R.MAPS[s.map].open ? '<button class="on" disabled>A→B 一趟衝到終點</button>'
+        : [2, 3, 4, 5].map((n) => `<button class="${s.laps === n ? 'on' : ''}" data-n="${n}" ${isHost ? '' : 'disabled'}>${n} 圈</button>`).join('');
       for (const b of document.querySelectorAll('#laps button')) b.onclick = () => { s.laps = +b.dataset.n; this.pushRoom(); };
       $('#ncars').innerHTML = [4, 6, 8, 10, 12].map((n) => `<button class="${s.cars === n ? 'on' : ''}" data-n="${n}" ${isHost ? '' : 'disabled'}>${n} 台</button>`).join('');
       for (const b of document.querySelectorAll('#ncars button')) b.onclick = () => { s.cars = Math.max(+b.dataset.n, this.players.length); this.pushRoom(); };

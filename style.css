@@ -40,7 +40,7 @@ ul#players { list-style: none; margin: 0; padding: 0; text-align: left; }
 #colors { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .sw { width: 30px; height: 30px; padding: 0; border: 3px solid #000; border-radius: 50%; }
 .sw.on { outline: 3px solid #ffe070; }
-#maps { display: grid; gap: 6px; }
+#maps { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; }
 .map { background: #1c1c2c; color: #f4f0e6; border: 2px solid #33334a; text-align: left; display: flex; justify-content: space-between; align-items: center; }
 .map small { color: #a8a090; font-weight: 500; }
 .seg { display: flex; gap: 6px; flex-wrap: wrap; }

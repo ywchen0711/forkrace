@@ -41,7 +41,8 @@
       this.auth = this.role !== 'client';
       this.def = R.MAPS[data.mapKey];
       this.T = R.buildTrack(this.def);
-      this.laps = data.laps || 3;
+      this.open = !!this.def.open;               // A-to-B map: one run to the finish line
+      this.laps = this.open ? 1 : data.laps || 3;
     }
 
     create() {
@@ -80,7 +81,7 @@
         this.time.delayedCall(6000, () => this.hostGo());
         if (!this.waiting.size) this.hostGo();
       } else R.net.send({ t: 'ready' });
-      if (this.role !== 'attract') this.banner(`${def.name}・${this.laps} 圈`, 2.5);
+      if (this.role !== 'attract') this.banner(this.open ? `${def.name}・衝向終點！` : `${def.name}・${this.laps} 圈`, 2.5);
       R.net.race = (m, from) => this.onNet(m, from);
       this.events.once('shutdown', () => { R.net.race = null; if (this.engine) this.engine.stop(); });
     }
@@ -177,17 +178,18 @@
       return s;
     }
     buildCars() {
-      const T = this.T, r0 = T.sections[T.sections.length - 1][0];
+      const T = this.T, r0 = this.open ? T.sections[0][0] : T.sections[T.sections.length - 1][0];
+      const front = this.open ? T.startD - 30 : r0.len - 70;
       this.cars = this.D.roster.map((p, i) => {
         // grid: three across, rows behind the line
         const row = Math.floor(i / 3), col = i % 3;
-        const s = T.at(r0, r0.len - 70 - row * 62 - col * 12), nx = -s.ty, ny = s.tx;
+        const s = T.at(r0, front - row * 62 - col * 12), nx = -s.ty, ny = s.tx;
         const off = (col - 1) * r0.w * 0.28;
         const c = {
           idx: i, name: p.name, color: p.color, model: p.car, st: R.CAR_INFO[p.car], pid: p.pid || null,
           isMe: i === this.D.myIdx, human: !!p.pid,
           x: s.x + nx * off, y: s.y + ny * off, a: Math.atan2(s.ty, s.tx), vx: 0, vy: 0,
-          lap: 0, prog: s.prog, half: true, fin: null, item: null, roll: 0,
+          lap: this.open ? 1 : 0, prog: s.prog, half: true, fin: null, item: null, roll: 0,
           boost: 0, shield: 0, air: 0, spin: 0, spinDir: 1, blind: 0, magnet: 0, cd: {}, off: 0, stuck: 0,
           skill: p.pid ? 1 : rnd(0.9, 0.985), think: 0, hold: 0,
         };
@@ -261,6 +263,7 @@
         if (c.owned) {
           let inp = { steer: 0, gas: false, brake: false };
           if (racing) inp = c.ai || c.fin ? this.aiDrive(c, dt) : this.readInput();
+          if (racing && this.open && c.fin) { inp.gas = false; inp.brake = Math.hypot(c.vx, c.vy) > 40; }   // past the finish: pull up
           else if (c.isMe && !this.ended) this.readInput();
           this.drive(c, inp, dt);
         } else this.follow(c, dt);
@@ -338,7 +341,10 @@
       const n = this.T.nearest(c.x, c.y, 900);
       if (!n) return;
       const L = this.T.L, prev = c.prog, cur = n.p.prog;
-      if (prev > L * 0.75 && cur < L * 0.25 && c.half) { c.lap++; c.half = false; this.onLap(c); }
+      if (this.open) {
+        c.prog = cur;
+        if (c.lap === 1 && cur >= this.T.finishProg && prev > this.T.finishProg - 900) { c.lap = 2; this.onLap(c); }
+      } else if (prev > L * 0.75 && cur < L * 0.25 && c.half) { c.lap++; c.half = false; this.onLap(c); }
       else if (prev < L * 0.25 && cur > L * 0.75 && c.lap > 0) { c.lap--; c.half = true; }
       if (cur > L * 0.4 && cur < L * 0.6) c.half = true;
       c.prog = cur;
@@ -556,6 +562,7 @@
       const T = this.T;
       const open = (r) => !this.closed.has(r.id) && (!r.secret || this.openSecret.has(r.id));
       const choose = (sec) => {
+        if (this.open && sec >= T.sections.length) return null;   // the end of the road
         const list = T.sections[sec % T.sections.length].filter(open);
         if (!list.length) return T.sections[sec % T.sections.length][0];
         return pickW(list.map((r) => [r, r.secret ? 4 : r.kind === 'dirt' ? (c.model === 'buggy' ? 1.6 : c.model === 'formula' ? 0.4 : 0.9) : 1]));
@@ -576,10 +583,10 @@
       }
       c.d = c.route.s[best].d;
       if (Math.sqrt(bd) > 260) { const n = T.nearest(c.x, c.y, 900, (r) => !open(r)); if (n) { c.route = n.p.r; c.d = n.p.d; } }
-      if (c.d > c.route.len - 12) { c.route = c.next; c.d = 0; c.next = choose(c.route.sec + 1); }
+      if (c.d > c.route.len - 12 && c.next) { c.route = c.next; c.d = 0; c.next = choose(c.route.sec + 1); }
       const sp = Math.hypot(c.vx, c.vy);
       const look = 70 + sp * 0.3;
-      let p = c.d + look <= c.route.len ? T.at(c.route, c.d + look) : T.at(c.next, c.d + look - c.route.len);
+      let p = c.d + look <= c.route.len ? T.at(c.route, c.d + look) : c.next ? T.at(c.next, c.d + look - c.route.len) : T.at(c.route, c.route.len);
       let tx = p.x + (c.lane || 0) * p.ty * -1, ty = p.y + (c.lane || 0) * p.tx;
       // steer around things in the way
       const fx = Math.cos(c.a), fy = Math.sin(c.a);
@@ -595,7 +602,7 @@
       let steer = clamp(diff * 2.4, -1, 1);
       if (c.blind > 0) steer += Math.sin(this.t * 7 + c.idx) * 0.7;
       // stuck against something
-      if (sp < 45 && c.spin <= 0) { c.stuck += dt; if (c.stuck > 1.6) { this.respawn(c); } } else c.stuck = 0;
+      if (sp < 45 && c.spin <= 0 && !(this.open && c.fin)) { c.stuck += dt; if (c.stuck > 1.6) { this.respawn(c); } } else c.stuck = 0;
       return { steer, gas: Math.abs(diff) < 1.25 || sp < 150, brake: Math.abs(diff) > 1.25 && sp > 260 };
     }
 
@@ -610,7 +617,8 @@
       const lead = this.ranking().find((c) => c.human) || this.ranking()[0];
       const aheadRoute = () => {
         const n = T.nearest(lead.x, lead.y, 900), sec = n ? n.p.r.sec : 0;
-        const s = (sec + 1 + Math.floor(Math.random() * 2)) % T.sections.length;
+        let s = sec + 1 + Math.floor(Math.random() * 2);
+        s = this.open ? Math.min(s, T.sections.length - 1) : s % T.sections.length;
         const rs = T.sections[s].filter((r) => !r.secret);
         return rs[Math.floor(Math.random() * rs.length)];
       };
@@ -940,7 +948,8 @@
       const order = this.ranking(), rank = order.indexOf(m) + 1;
       this.hRank.setText(`${rank}`);
       this.hRankOf.setText(`名 / ${this.cars.length}`).setX(24 + this.hRank.width + 6).setY(48);
-      this.hLap.setText(`圈 ${clamp(m.lap, 1, this.laps)}/${this.laps}`);
+      if (this.open) this.hLap.setText(`終點 ${m.fin ? 100 : clamp(Math.floor(m.prog / this.T.finishProg * 100), 0, 99)}%`);
+      else this.hLap.setText(`圈 ${clamp(m.lap, 1, this.laps)}/${this.laps}`);
       const tt = Math.max(0, m.fin || this.t);
       this.hTime.setText(`${Math.floor(tt / 60)}:${(tt % 60).toFixed(1).padStart(4, '0')}`);
       if (m.roll) { this.hItem.setVisible(true).setTexture('it_' + R.ITEM_KEYS[Math.floor(this.t * 14) % R.ITEM_KEYS.length]); this.hItemName.setText(''); }

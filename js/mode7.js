@@ -96,7 +96,7 @@ void main() {
       const fx = main.postPipelines.find((p) => p instanceof Mode7FX);
       const trackKey = 'trk_' + sc.D.mapKey, src = sc.textures.get(trackKey).source[0];
       const col = { Ground: rgb(sc.def.pal.ground[0]) };
-      for (const [k, v] of Object.entries(SKY[sc.D.mapKey] || SKY.forest)) col[k] = rgb(v);
+      for (const [k, v] of Object.entries(SKY[sc.def.theme || sc.D.mapKey] || SKY.forest)) col[k] = rgb(v);
       const view = sc.cameras.add(0, 0, W, H).setName('view');
       // render order: ground (main), then the billboards, then the HUD
       const cams = sc.cameras.cameras; cams.splice(cams.indexOf(view), 1); cams.splice(cams.indexOf(sc.hudCam), 0, view);
@@ -146,7 +146,7 @@ void main() {
       const u = m7.pipe.u;
       Object.assign(u, { px: m7.px, py: m7.py, fx, fy, ang: m7.ang, fog0: V.fog[0] - m7.fog * 750, fog1: V.fog[1] - m7.fog * 950 });
       if (sc.mods.fog) { const c = rgb(sc.fogColor || 0xdfe6ee); u.col.Haze = c; }
-      else u.col.Haze = rgb((SKY[sc.D.mapKey] || SKY.forest).Haze);
+      else u.col.Haze = rgb((SKY[sc.def.theme || sc.D.mapKey] || SKY.forest).Haze);
     },
     // world point -> screen; null when behind the eye or too far
     proj(sc, x, y) {

@@ -6,11 +6,6 @@
   const STEP = 10;     // world units between route samples
   const CELL = 80;     // lookup grid
 
-  // seeded random, so every player builds the same map, boxes and decor
-  R.rng = function (seed) {
-    let s = seed >>> 0 || 1;
-    return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-  };
 
   function catmull(pts) {
     const out = [];
@@ -51,8 +46,8 @@
   }
 
   R.buildTrack = function (def) {
-    const J = def.junctions, n = J.length;
-    const T = { def, W: def.size[0], H: def.size[1], routes: [], sections: [] };
+    const J = def.junctions, n = J.length, ns = def.sections.length;
+    const T = { def, W: def.size[0], H: def.size[1], routes: [], sections: [], open: !!def.open };
     def.sections.forEach((routes, si) => {
       const list = routes.map((rt, ri) => {
         // bend the ends so a route leaves and enters along the road it joins
@@ -66,9 +61,12 @@
       T.sections.push(list);
     });
     T.minLen = T.sections.map((l) => Math.min(...l.filter((r) => !r.secret).map((r) => r.len)));
-    T.D = new Array(n + 1).fill(0);
-    for (let i = n - 1; i >= 0; i--) T.D[i] = T.D[i + 1] + T.minLen[i];
+    T.D = new Array(ns + 1).fill(0);
+    for (let i = ns - 1; i >= 0; i--) T.D[i] = T.D[i + 1] + T.minLen[i];
     T.L = T.D[0];
+    // open maps: the grid lines up a little way along the first road, the finish is short of the last
+    // junction so cars have room to stop (the last section is a single road)
+    T.startD = 430; T.finishProg = T.L - 260;
     // progress of a sample: 0 at the start line, L at the end of the lap; forks are scaled to
     // the shortest route so rivals on different branches still compare fairly
     for (const r of T.routes) for (const p of r.s) p.prog = T.L - (T.D[r.sec + 1] + (1 - p.d / r.len) * T.minLen[r.sec]);
@@ -254,13 +252,22 @@
       }
     }
     // start / finish chequers
-    const s0 = T.routes[0].s[0], nx = -s0.ty, ny = s0.tx, w0 = T.routes[0].w;
-    for (let row = 0; row < 2; row++) for (let k = -6; k < 6; k++) {
-      c.fillStyle = (k + row) % 2 ? '#111' : '#f4f4f4';
-      const ox = s0.x + nx * (k + 0.5) * w0 / 12 + s0.tx * (row - 1) * 11, oy = s0.y + ny * (k + 0.5) * w0 / 12 + s0.ty * (row - 1) * 11;
-      c.fillRect(Math.round(ox * HALF) - 3, Math.round(oy * HALF) - 3, 6, 6);
+    for (const s0 of R.lines(T)) {
+      const nx = -s0.ty, ny = s0.tx, w0 = s0.r.w;
+      for (let row = 0; row < 3; row++) for (let k = -6; k < 6; k++) {
+        c.fillStyle = (k + row) % 2 ? '#111' : '#f4f4f4';
+        const ox = s0.x + nx * (k + 0.5) * w0 / 12 + s0.tx * (row - 1) * 11, oy = s0.y + ny * (k + 0.5) * w0 / 12 + s0.ty * (row - 1) * 11;
+        c.fillRect(Math.round(ox * HALF) - 3, Math.round(oy * HALF) - 3, 6, 6);
+      }
     }
     return cv;
+  };
+
+  // where the chequered lines go: the start/finish of a loop, or the start and the finish of an open map
+  R.lines = function (T) {
+    if (!T.open) return [T.routes[0].s[0]];
+    const last = T.sections[T.sections.length - 1][0];
+    return [T.at(T.routes[0], T.startD), T.at(last, last.len - 260)];
   };
 
   // little overview for the corner of the screen
@@ -278,6 +285,11 @@
       c.beginPath(); r.s.forEach((p, i) => (i ? c.lineTo(p.x * k, p.y * k) : c.moveTo(p.x * k, p.y * k))); c.stroke();
     }
     c.setLineDash([]);
+    // start and finish flags
+    R.lines(T).forEach((p, i) => {
+      c.fillStyle = '#000'; c.fillRect(p.x * k - 6, p.y * k - 6, 12, 12);
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { c.fillStyle = (a + b) % 2 ? '#111' : (T.open && i === 0 ? '#7aff8a' : '#fff'); c.fillRect(p.x * k - 5 + a * 3.4, p.y * k - 5 + b * 3.4, 3.4, 3.4); }
+    });
     return { cv, k, h };
   };
 })();
