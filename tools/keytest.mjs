@@ -21,8 +21,8 @@ await page.click('#start'); await sl(800);
 // let my car drive itself with the computer driver, so the test covers a whole lap
 await sl(4500); await page.keyboard.down("ArrowUp"); await sl(2500); await page.keyboard.down("ArrowLeft"); await sl(600); await page.keyboard.up("ArrowLeft");
 const state = () => page.evaluate(() => { const sc = RACE.game.scene.getScene('Race'), m = sc.me(); return { t: +sc.t.toFixed(1), lap: m.lap, prog: Math.round(m.prog), L: Math.round(sc.T.L), rank: sc.ranking().indexOf(m) + 1, ev: sc.events_.map((e) => e.type), hz: sc.hz.size, item: m.item }; });
-for (let i = 0; i < 1; i++) {
-  await sl(300);
+for (let i = 0; i < 3; i++) {
+  await sl(i ? 1500 : 300); await page.screenshot({ path: out + "/k" + i + ".png" });
   await page.screenshot({ path: `${out}/r${i}.png` });
   console.log(JSON.stringify(await state()), await page.evaluate(() => { const sc = RACE.game.scene.getScene("Race"); return { kb: sc.input.keyboard.enabled, x: Math.round(sc.me().x), spd: Math.round(Math.hypot(sc.me().vx, sc.me().vy)) }; }));
 }

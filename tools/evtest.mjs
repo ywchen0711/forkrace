@@ -27,13 +27,13 @@ for (const ty of types) {
     for (const e of [...sc.events_]) { sc.endEvent(e); sc.events_.splice(sc.events_.indexOf(e), 1); }
     sc.def._ev = sc.def._ev || sc.def.events; sc.def.events = [[ty, 1]]; sc.lastEv = null; sc.startEvent(); sc.def.events = sc.def._ev;
     const ev = sc.events_[sc.events_.length - 1];
-    const cam = sc.cameras.main;
     const at = ev.mark || (ev.pts && { x: ev.pts[0][0], y: ev.pts[0][1] }) || (ev.boxes && { x: ev.boxes[0][0], y: ev.boxes[0][1] });
-    if (ty === 'secret') { const r = sc.T.routes[ev.route]; const p = sc.T.at(r, r.splitAt); cam.stopFollow(); cam.centerOn(p.x, p.y); }
-    else if (ty === 'closure') { const r = sc.T.routes[ev.route]; const p = sc.T.at(r, r.splitAt); cam.stopFollow(); cam.centerOn(p.x, p.y); }
-    else if (ty === 'oilspill' || ty === 'lava') { const h = [...sc.hz.values()].pop(); cam.stopFollow(); cam.centerOn(h.x, h.y); }
-    else if (at) { cam.stopFollow(); cam.centerOn(at.x, at.y); }
-    else cam.startFollow(sc.me().spr);
+    let p = at, a = sc.me().a;
+    if (ty === 'secret' || ty === 'closure') { const r = sc.T.routes[ev.route]; p = sc.T.at(r, r.splitAt); }
+    else if (ty === 'oilspill' || ty === 'lava') p = [...sc.hz.values()].pop();
+    else if (ty === 'tornado') p = { x: ev.path[0][0], y: ev.path[0][1] };
+    if (p) { const n = sc.T.nearest(p.x, p.y, 900); if (n) a = Math.atan2(n.p.ty, n.p.tx); sc.camLook = { x: p.x - Math.cos(a) * 300, y: p.y - Math.sin(a) * 300, a, spin: 0, air: 0 }; }
+    else sc.camLook = null;
   }, ty);
   await sl(ty === 'tornado' ? 2500 : 1800);
   await page.screenshot({ path: `${out}/${map}_${ty}.png` });

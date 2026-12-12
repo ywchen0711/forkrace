@@ -68,6 +68,7 @@
       const me = this.me();
       this.cameras.main.setZoom(this.role === 'attract' ? 1.25 : 1.55);
       this.cameras.main.startFollow((me || this.cars[0]).spr, true, 0.14, 0.14);
+      if (R.Mode7.supported(this)) R.Mode7.install(this);
       this.setupInput();
       this.music(def.music);
       if (this.role === 'attract') { this.beginCountdown(0); this.t = 0; this.started = true; }
@@ -82,8 +83,8 @@
       R.net.race = (m, from) => this.onNet(m, from);
       this.events.once('shutdown', () => { R.net.race = null; if (this.engine) this.engine.stop(); });
     }
-    wo(o) { this.worldObjs.push(o); if (this.hudCam) this.hudCam.ignore(o); return o; }
-    ho(o) { this.hudObjs.push(o); this.cameras.main.ignore(o); return o; }
+    wo(o) { this.worldObjs.push(o); if (this.hudCam) this.hudCam.ignore(o); if (this.m7) R.Mode7.add(this, o); return o; }
+    ho(o) { this.hudObjs.push(o); this.cameras.main.ignore(o); if (this.m7) this.m7.view.ignore(o); return o; }
     me() { return this.cars.find((c) => c.isMe); }
     hostGo() {
       if (this.goSent) return; this.goSent = true;
@@ -120,15 +121,17 @@
         if (!ok(x, y, rad)) continue;
         placed.push([x, y, rad]); i++;
         const im = this.wo(this.add.image(Math.round(x), Math.round(y), k).setDepth(6 + y / 10000));
-        if (k === 'lamp') this.glowAt(x + 2, y - 8, 0xffd890, 0.28, 0.9);
-        if (k === 'roof_b') this.glowAt(x + 16, y - 16, 0xff4fd8, 0.18, 0.7);
+        im.m7scale = 1.5;
+        if (k === 'lamp') this.glowAt(x + 2, y - 8, 0xffd890, 0.28, 0.9, 44);
+        if (k === 'roof_b') this.glowAt(x + 16, y - 16, 0xff4fd8, 0.18, 0.7, 70);
       }
       if (def.night) { // dim the whole harbour a little; lamps and neon glow through
         this.wo(this.add.rectangle(0, 0, T.W, T.H, 0x080a24, 0.28).setOrigin(0).setDepth(5));
       }
     }
-    glowAt(x, y, color, a, sc = 1) {
+    glowAt(x, y, color, a, sc = 1, lift = 0) {
       const g = this.wo(this.add.image(x, y, 'glow').setTint(color).setBlendMode('ADD').setAlpha(a).setScale(sc).setDepth(7));
+      g.lift = lift; g.m7z = 1;
       this.tweens.add({ targets: g, alpha: a * 0.6, duration: 900 + Math.random() * 900, yoyo: true, repeat: -1 });
       return g;
     }
@@ -153,6 +156,7 @@
         const o = (k - (n - 1) / 2) * (r.w / n);
         const s = this.wo(this.add.image(p.x - p.ty * o, p.y + p.tx * o, tex).setRotation(ang).setDepth(9).setScale(tex === 'log' ? 1.2 : 1));
         if (tint) s.setTint(tint);
+        s.m7 = 'plane';
         objs.push(s);
       }
       return objs;
@@ -167,6 +171,7 @@
     }
     boxSprite(x, y) {
       const s = this.wo(this.add.image(x, y, 'item_box').setDepth(3));
+      s.lift = 10; s.m7scale = 1.2;
       this.tweens.add({ targets: s, scale: 1.15, duration: 500 + Math.random() * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       return s;
     }
@@ -469,7 +474,7 @@
       if (this.hz.has(h.id)) return;
       const tex = { oil: 'oil', spikes: 'it_spikes', smoke: 'glow' }[h.type];
       h.spr = this.wo(h.type === 'lava' ? this.add.circle(h.x, h.y, h.r, 0xd8400f).setStrokeStyle(5, 0xffa030).setDepth(2) : this.add.image(h.x, h.y, tex).setDepth(h.type === 'smoke' ? 40 : 2));
-      if (h.type === 'smoke') { h.spr.setTint(0xb8b8c0).setScale(6).setAlpha(0.8); this.tweens.add({ targets: h.spr, scale: 7.5, duration: 1400, yoyo: true, repeat: -1 }); }
+      if (h.type === 'smoke') { h.spr.lift = 30; h.spr.setTint(0xb8b8c0).setScale(6).setAlpha(0.8); this.tweens.add({ targets: h.spr, scale: 7.5, duration: 1400, yoyo: true, repeat: -1 }); }
       if (h.type === 'spikes') h.spr.setScale(1.4).setRotation(Math.random() * 3);
       if (h.type === 'oil') h.spr.setScale(1.2);
       if (h.type === 'lava') {
@@ -667,8 +672,9 @@
         ev.pts.forEach(([x, y], k) => {
           const sh = this.wo(this.add.ellipse(x, y, 10, 6, 0x000000, 0.45).setDepth(2));
           this.tweens.add({ targets: sh, width: 56, height: 36, duration: 1100 });
-          const rock = this.wo(this.add.image(x, y - 500, ev.sprite).setDepth(9).setScale(ev.sprite === 'container' ? 1.2 : 1.3).setRotation(Math.random() * 3));
-          this.tweens.add({ targets: rock, y, duration: 1100, delay: k * 60, ease: 'Quad.in', onComplete: () => { this.fx(x, y, 'dust'); if (this.dist2me(x, y) < 700) this.cameras.main.shake(150, 0.004); } });
+          const rock = this.wo(this.add.image(x, y, ev.sprite).setDepth(9).setScale(ev.sprite === 'container' ? 1.2 : 1.3).setRotation(Math.random() * 3));
+          rock.lift = 500; rock.m7scale = 1.3;
+          this.tweens.add({ targets: rock, lift: 0, duration: 1100, delay: k * 60, ease: 'Quad.in', onComplete: () => { this.fx(x, y, 'dust'); if (this.dist2me(x, y) < 700) this.cameras.main.shake(150, 0.004); } });
           ev.objs.push(sh, rock);
           ev.obst.push({ x, y, r: ev.sprite === 'container' ? 30 : 22, from: ev.t0 + 1.1 + k * 0.06 });
         });
@@ -691,8 +697,9 @@
       } else if (ev.type === 'itemrain') {
         ev.boxes.forEach(([x, y], k) => {
           const id = 1000 + ev.id * 40 + k;
-          const b = { id, x, y, active: true, until: ev.t0 + ev.dur, spr: this.boxSprite(x, y - 400) };
-          this.tweens.add({ targets: b.spr, y, duration: 700 + k * 30, ease: 'Bounce.out' });
+          const b = { id, x, y, active: true, until: ev.t0 + ev.dur, spr: this.boxSprite(x, y) };
+          b.spr.lift = 400;
+          this.tweens.add({ targets: b.spr, lift: 10, duration: 700 + k * 30, ease: 'Bounce.out' });
           this.extraBoxes.set(id, b);
         });
       } else if (ev.type === 'fog' || ev.type === 'sandstorm') {
@@ -708,7 +715,9 @@
     }
     signAt(route, d, txt) {
       const p = this.T.at(route, Math.max(10, d));
-      return this.wo(this.add.text(p.x, p.y, txt, { fontFamily: R.FONT, fontSize: 22, color: '#ffe070', stroke: '#000', strokeThickness: 5, fontStyle: '900' }).setOrigin(0.5).setDepth(31));
+      const s = this.wo(this.add.text(p.x, p.y, txt, { fontFamily: R.FONT, fontSize: 22, color: '#ffe070', stroke: '#000', strokeThickness: 5, fontStyle: '900' }).setOrigin(0.5).setDepth(31));
+      s.lift = 40; s.m7scale = 0.7;
+      return s;
     }
     endEvent(ev) {
       ev.objs.forEach((o) => o.destroy());
@@ -819,19 +828,22 @@
         c.spr.setPosition(c.x, c.y - air * 18).setRotation(c.a + Math.PI / 2).setScale(1.15 + air * 0.35);
         c.shadow.setPosition(c.x + 3, c.y + 5 + air * 10).setRotation(c.a + Math.PI / 2).setScale(1 - air * 0.3);
         c.bubble.setPosition(c.x, c.y - air * 18).setAlpha(c.shield > 0 ? 0.45 + Math.sin(this.t * 10) * 0.1 : 0);
-        if (c.tag) c.tag.setPosition(c.x, c.y - 36 - air * 18);
+        if (c.tag) c.tag.setPosition(c.x, c.y - 36 - air * 18).setVisible(!(this.m7 && c.isMe));
         if (c.boost > 0 && Math.random() < 0.7) this.fx(c.x - Math.cos(c.a) * 22, c.y - Math.sin(c.a) * 22, 'flame');
         if (c.spin > 0 && Math.random() < 0.3) this.fx(c.x, c.y, 'skid');
         if (c.surf && c.surf.off && Math.hypot(c.vx, c.vy) > 200 && Math.random() < 0.25) this.fx(c.x, c.y, 'dirt');
       }
       for (const r of this.rockets.values()) {
-        if (!r.spr) r.spr = this.wo(this.add.image(r.x, r.y, 'rocket').setDepth(12));
+        if (!r.spr) { r.spr = this.wo(this.add.image(r.x, r.y, 'rocket').setDepth(12)); r.spr.m7 = 'tilt'; r.spr.lift = 12; }
         r.spr.setPosition(r.x, r.y).setRotation(r.a + Math.PI / 2);
         if (Math.random() < 0.6) this.fx(r.x - Math.cos(r.a) * 14, r.y - Math.sin(r.a) * 14, 'smoke');
       }
       // camera looks ahead a little
       const m = this.me();
-      if (m) {
+      if (this.m7) {
+        if (!m && this.role === 'attract' && (this.camT = (this.camT || 0) - dt) < 0) { this.camT = 8; this.camCar = this.ranking()[Math.floor(Math.random() * 4)]; }
+        R.Mode7.follow(this, this.camLook || m || this.camCar || this.cars[0], dt);   // camLook: test hook
+      } else if (m) {
         const cam = this.cameras.main;
         const ahead = this.touch ? 0.16 : 0.28;   // on a phone keep the car clear of the thumb buttons
         cam.followOffset.x += (-m.vx * ahead - cam.followOffset.x) * Math.min(1, dt * 3);
@@ -862,6 +874,7 @@
         scale: { start: P.scale[0], end: P.scale[1] }, alpha: P.alpha ? { start: P.alpha[0], end: P.alpha[1] } : { start: 1, end: 0 },
         tint: P.tint, blendMode: P.blend || 'NORMAL', emitting: false,
       }).setDepth(k === 'boom' || k === 'poof' ? 36 : 8));
+      e.lift = 8;
       e.explode(P.n);
       this.time.delayedCall(P.life + 50, () => e.destroy());
       if (k === 'boom') { this.sfx('boom', 0.6, { x, y }); if (this.dist2me(x, y) < 500) this.cameras.main.shake(200, 0.006); }
@@ -916,7 +929,7 @@
     }
     updateHud(dt) {
       // weather layers
-      const fogA = this.mods.fog ? 0.72 : 0;
+      const fogA = this.mods.fog ? (this.m7 ? 0.3 : 0.72) : 0;
       this.fog.setFillStyle(this.fogColor || 0xdfe6ee, this.fog.fillAlpha + (fogA - this.fog.fillAlpha) * Math.min(1, dt * 1.5));
       const m = this.me();
       this.blindFx.setFillStyle(0x9a9aa4, m && m.blind > 0 ? 0.55 : Math.max(0, this.blindFx.fillAlpha - dt));

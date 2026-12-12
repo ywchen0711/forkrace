@@ -1,6 +1,6 @@
 # 岔路狂飆 · Fork Racers
 
-A top-down pixel-art racing game for the browser. Up to 4 people race online with a room code, and computer drivers fill the grid to 12 cars.
+A pixel-art kart racing game with a chase view (perspective ground drawn by a shader, sprites as billboards — see js/mode7.js) for the browser. Up to 4 people race online with a room code, and computer drivers fill the grid to 12 cars.
 
 Play: https://ywchen0711.github.io/forkrace/
 
